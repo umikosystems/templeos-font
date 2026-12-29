@@ -30,25 +30,23 @@ python3 build.py --title-only --title "HolyPSP" --tagline "PSP games on TempleOS
 
 ## How the title art is styled
 
-The default `logo` theme follows the original TempleOS logo (`source/TempleOS-logo.png`):
+The title art follows the original TempleOS logo (`source/TempleOS-logo.png`):
 
 - **Letters:** TempleOS Halo in solid yellow with a black outline and a dark gray shadow down and to the right, the same colors as the logo's "TempleOS". Around them sits a thick white sticker outline with a TempleOS blue shadow under it, and each letter is nudged up or down and tilted a little, for the anime touch from the example art.
-- **Sword:** the sword from the logo, taken pixel for pixel by `templeosfont/logosword.py`: the white and light gray dithered blade, the gold crossguard and the faded grip. In the logo, 540 of its pixels are hidden behind the scales and the letters. Those are filled with the logo's own blade pixels from further along the blade, which is the same all the way down, so there's no visible seam. It's scaled by a whole number so its pixels stay square, and it lies at the logo's angle, crossing the middle of the title the way it crosses "TempleOS" in the logo.
+- **Sword:** the sword from the logo, taken pixel for pixel by `templeosfont/title.py`: the white and light gray dithered blade, the gold crossguard and the faded grip. In the logo, 540 of its pixels are hidden behind the scales and the letters. Those are filled with the logo's own blade pixels from further along the blade, which is the same all the way down, so there's no visible seam. It's scaled by a whole number so its pixels stay square, and it lies at the logo's angle, crossing the middle of the title the way it crosses "TempleOS" in the logo.
 - **Halo:** a gold pixel ring floating above the title.
 - **Sparkles:** white and yellow twinkles, a red heart and a small yellow cross.
 - **Tagline:** the exact TempleOS font in TempleOS blue, with a thin white edge so it stays readable where it crosses the sword.
 - **Background:** the logo's light cyan with soft white light in two corners, thin white rings, a faint grid of TempleOS character cells and the double blue border TempleOS draws around windows.
 
-The `pastel` theme is the first version: white background, a cyan to blue to purple fill, a light purple shadow and a pixel sword drawn new in TempleOS colors.
-
-Every color is one of the 16 TempleOS colors, except the soft glows behind the halo and sword and the corner light, which blend for the anime look. `--no-glow` removes the glows. Blends inside letters are made the way TempleOS makes in-between shades, by dithering two palette colors (its `ROPF_DITHER` flag).
+Every color is one of the 16 TempleOS colors, except the soft glows behind the halo and sword and the corner light, which blend for the anime look. `--no-glow` removes the glows.
 
 ## How the exact font is made
 
 1. `templeosfont/hcparse.py` finds `U64 sys_font_std[256]= {` in `FontStd.HC` and reads the 256 hex numbers. Each number is one character: the lowest byte is the top row, and inside a byte bit 0 is the leftmost pixel. That order comes from TempleOS itself (`Kernel/Display.HC` flips each row byte through `rev_bits_table` before writing to VGA memory).
-2. `templeosfont/outline.py` traces each glyph's pixels into clean outlines, one square per pixel merged into shapes with no overlaps.
-3. `templeosfont/fontbuild.py` builds the fonts with fontTools: 1 pixel is 128 font units, the em is 8 pixels, 7 rows sit above the baseline and 1 below, and every character is 8 pixels wide.
-4. `templeosfont/bitmapfonts.py` writes the BDF and PSF bitmap files straight from the same pixels.
+2. `templeosfont/fontbuild.py` traces each glyph's pixels into clean outlines, one square per pixel merged into shapes with no overlaps.
+3. It then builds the fonts with fontTools: 1 pixel is 128 font units, the em is 8 pixels, 7 rows sit above the baseline and 1 below, and every character is 8 pixels wide.
+4. It also writes the BDF and PSF bitmap files straight from the same pixels.
 5. `templeosfont/verify.py` checks everything (below).
 
 TempleOS Halo uses the same pixels with every outer corner rounded, small inner fillets, and proportional spacing (each letter's ink width plus half a pixel each side). Box drawing and block characters keep the full 8 pixel width so lines still join.
