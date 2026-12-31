@@ -14,6 +14,7 @@ Build the TempleOS fonts and check them, or draw title art with them.
 
 See README.md for how to install the fonts.
 """
+
 import argparse
 import hashlib
 import shutil
@@ -28,18 +29,29 @@ from templeosfont import fontbuild, hcparse, title, verify  # noqa: E402
 
 VERSION = "1.000"
 TEMPLEOS_COMMIT = "c26482bb6ad3f80106d28504ec5db3c6a360732c"
-TEMPLEOS_RAW = f"https://raw.githubusercontent.com/cia-foundation/TempleOS/{TEMPLEOS_COMMIT}"
+TEMPLEOS_RAW = (
+    f"https://raw.githubusercontent.com/cia-foundation/TempleOS/{TEMPLEOS_COMMIT}"
+)
 SOURCES = {
-    "FontStd.HC": ("Kernel/FontStd.HC",
-                   "dece99330479ea6283de2bf2bad9d756ab1b1a0a6ab2a2da25e4198e3d388729"),
-    "GrPalette.HC": ("Adam/Gr/GrPalette.HC",
-                     "c966e949aeb6cbf45aab2410c6ae0f921feab860dc103f52224eaa585bf3e2b5"),
+    "FontStd.HC": (
+        "Kernel/FontStd.HC",
+        "dece99330479ea6283de2bf2bad9d756ab1b1a0a6ab2a2da25e4198e3d388729",
+    ),
+    "GrPalette.HC": (
+        "Adam/Gr/GrPalette.HC",
+        "c966e949aeb6cbf45aab2410c6ae0f921feab860dc103f52224eaa585bf3e2b5",
+    ),
 }
 
-COPYRIGHT = ("Glyphs from TempleOS by Terry A. Davis (Kernel/FontStd.HC), which TempleOS "
-             "credits to FreeDOS. Both are public domain.")
-LICENSE = ("Public domain. The glyph data is public domain, and this font file is dedicated "
-           "to the public domain too: use, change and share it freely.")
+COPYRIGHT = (
+    "Glyphs from TempleOS by Terry A. Davis (Kernel/FontStd.HC), which TempleOS "
+    "credits to FreeDOS. Both are public domain."
+)
+LICENSE = (
+    "Public domain. The glyph data is public domain, and this font file is dedicated "
+    "to the public domain too: use, change and share it freely."
+)
+
 
 def fetch_sources(dest):
     dest.mkdir(parents=True, exist_ok=True)
@@ -57,9 +69,15 @@ def fetch_sources(dest):
 
 def exact_spec(glyphs):
     return fontbuild.FontSpec(
-        family="TempleOS", style="Regular", version=VERSION, glyphs=glyphs,
-        pixel=128, ascent_px=7, advance_px=8,
-        copyright=COPYRIGHT, license=LICENSE,
+        family="TempleOS",
+        style="Regular",
+        version=VERSION,
+        glyphs=glyphs,
+        pixel=128,
+        ascent_px=7,
+        advance_px=8,
+        copyright=COPYRIGHT,
+        license=LICENSE,
         description="Exact 8x8 TempleOS system font, generated from Kernel/FontStd.HC.",
         designer="Terry A. Davis (TempleOS), FreeDOS",
     )
@@ -67,13 +85,24 @@ def exact_spec(glyphs):
 
 def halo_spec(glyphs):
     return fontbuild.FontSpec(
-        family="TempleOS Halo", style="Regular", version=VERSION, glyphs=glyphs,
-        pixel=128, ascent_px=7, advance_px=8,
-        convex_radius=60, concave_radius=30,
-        proportional=True, side_bearing=64, space_px=4,
-        copyright=COPYRIGHT, license=LICENSE,
-        description=("Display font for titles: the TempleOS 8x8 glyphs with soft rounded "
-                     "pixels and tighter proportional spacing."),
+        family="TempleOS Halo",
+        style="Regular",
+        version=VERSION,
+        glyphs=glyphs,
+        pixel=128,
+        ascent_px=7,
+        advance_px=8,
+        convex_radius=60,
+        concave_radius=30,
+        proportional=True,
+        side_bearing=64,
+        space_px=4,
+        copyright=COPYRIGHT,
+        license=LICENSE,
+        description=(
+            "Display font for titles: the TempleOS 8x8 glyphs with soft rounded "
+            "pixels and tighter proportional spacing."
+        ),
         designer="Terry A. Davis (TempleOS), FreeDOS",
     )
 
@@ -97,28 +126,44 @@ def build_fonts(src, dist, colors):
     bar.step("Building TempleOS", 0)
     exact = fontbuild.save_all(exact_spec(glyphs), fonts, "TempleOS-Regular")
     bar.step("Building TempleOS bitmaps", 256)
-    fontbuild.write_bdf(fonts / "TempleOS-8x8.bdf", glyphs, "TempleOS", 7, VERSION,
-                        "Public domain, from TempleOS Kernel/FontStd.HC")
+    fontbuild.write_bdf(
+        fonts / "TempleOS-8x8.bdf",
+        glyphs,
+        "TempleOS",
+        7,
+        VERSION,
+        "Public domain, from TempleOS Kernel/FontStd.HC",
+    )
     fontbuild.write_psf2(fonts / "TempleOS-8x8.psf", glyphs)
     bar.step("Building TempleOS Halo", 512)
     halo = fontbuild.save_all(halo_spec(glyphs), fonts, "TempleOSHalo-Regular")
     bar.step("Checking FontStd.HC round trip", 256)
-    check("Bitmaps turn back into the exact U64 values in FontStd.HC",
-          verify.check_round_trip(values, glyphs))
+    check(
+        "Bitmaps turn back into the exact U64 values in FontStd.HC",
+        verify.check_round_trip(values, glyphs),
+    )
     bar.step("Checking FontStd.HC round trip", 256)
 
     for kind in ("ttf", "otf", "woff", "woff2"):
         label = f"Checking {exact[kind].name}"
-        check(f"{exact[kind].name}: outlines match every pixel of all 256 glyphs",
-              verify.check_outlines(exact[kind], glyphs, 7, tick=tick(label)))
+        check(
+            f"{exact[kind].name}: outlines match every pixel of all 256 glyphs",
+            verify.check_outlines(exact[kind], glyphs, 7, tick=tick(label)),
+        )
 
     for kind in ("ttf", "otf"):
         label = f"Drawing {exact[kind].name} in FreeType"
-        check(f"{exact[kind].name}: FreeType output equals the bitmaps at 8, 16, 24 and 32 px",
-              verify.check_freetype(exact[kind], glyphs, 7, tick=tick(label)))
+        check(
+            f"{exact[kind].name}: FreeType output equals the bitmaps at 8, 16, 24 and 32 px",
+            verify.check_freetype(exact[kind], glyphs, 7, tick=tick(label)),
+        )
 
-    check("TempleOS-8x8.bdf matches", verify.check_bdf(fonts / "TempleOS-8x8.bdf", glyphs))
-    check("TempleOS-8x8.psf matches", verify.check_psf(fonts / "TempleOS-8x8.psf", glyphs))
+    check(
+        "TempleOS-8x8.bdf matches", verify.check_bdf(fonts / "TempleOS-8x8.bdf", glyphs)
+    )
+    check(
+        "TempleOS-8x8.psf matches", verify.check_psf(fonts / "TempleOS-8x8.psf", glyphs)
+    )
     check("TempleOS Halo files load and have all 256 glyphs", verify.check_halo(halo))
     bar.finish("Failed" if failures else "Done", failures)
 
@@ -130,10 +175,18 @@ def build_fonts(src, dist, colors):
 
 def build_title(args, dist, colors):
     """Draw the title art, and the same art with no background cropped to what is drawn"""
-    spec = title.TitleSpec(text=args.title, width=args.width, height=args.height,
-                           sword=not args.no_sword, halo=not args.no_halo,
-                           logo_path=str(Path(args.source) / "TempleOS-logo.png"))
-    slug = "".join(c.lower() if c.isalnum() else "-" for c in args.title).strip("-") or "title"
+    spec = title.TitleSpec(
+        text=args.title,
+        width=args.width,
+        height=args.height,
+        sword=not args.no_sword,
+        halo=not args.no_halo,
+        logo_path=str(Path(args.source) / "TempleOS-logo.png"),
+    )
+    slug = (
+        "".join(c.lower() if c.isalnum() else "-" for c in args.title).strip("-")
+        or "title"
+    )
     out = Path(args.out) if args.out else dist / "title" / f"{slug}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     font = dist / "fonts" / "TempleOSHalo-Regular.ttf"
@@ -145,16 +198,36 @@ def build_title(args, dist, colors):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--source", default=str(ROOT / "source"), help="folder with FontStd.HC and GrPalette.HC")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--source",
+        default=str(ROOT / "source"),
+        help="folder with FontStd.HC and GrPalette.HC",
+    )
     ap.add_argument("--dist", default=str(ROOT / "dist"), help="output folder")
-    ap.add_argument("--fetch", action="store_true", help="download the pinned TempleOS source files first")
-    ap.add_argument("--title", default="", help="draw title art with this text instead of building the fonts")
-    ap.add_argument("--no-sword", action="store_true", help="title art without the sword")
+    ap.add_argument(
+        "--fetch",
+        action="store_true",
+        help="download the pinned TempleOS source files first",
+    )
+    ap.add_argument(
+        "--title",
+        default="",
+        help="draw title art with this text instead of building the fonts",
+    )
+    ap.add_argument(
+        "--no-sword", action="store_true", help="title art without the sword"
+    )
     ap.add_argument("--no-halo", action="store_true", help="title art without the halo")
     ap.add_argument("--width", type=int, default=2560, help="title art width in pixels")
-    ap.add_argument("--height", type=int, default=1440, help="title art height in pixels")
-    ap.add_argument("--out", default="", help="title art path (default dist/title/<title>.png)")
+    ap.add_argument(
+        "--height", type=int, default=1440, help="title art height in pixels"
+    )
+    ap.add_argument(
+        "--out", default="", help="title art path (default dist/title/<title>.png)"
+    )
     args = ap.parse_args()
     src, dist = Path(args.source), Path(args.dist)
 
