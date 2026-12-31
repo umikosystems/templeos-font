@@ -21,6 +21,7 @@ Four independent checks, each over all 256 glyphs:
 While they run, a progress bar in the style of a TempleOS window (blue on white, drawn
 with the font's own block characters) shows how far along the build is.
 """
+
 import os
 import struct
 import sys
@@ -34,18 +35,26 @@ from .fontbuild import PSF2_HAS_UNICODE_TABLE, PSF2_MAGIC, PUA_BASE, build_cmap
 
 
 class Progress:
-    """One-line progress bar in the terminal, blue on white like a TempleOS window"""
+    """
+    One-line progress bar in the terminal, blue on white like a TempleOS window
+    """
 
     def __init__(self, total, colors, width=32):
         self.total, self.width, self.done = total, width, 0
         self.shown = None
         self.tty = sys.stdout.isatty()
         color = self.tty and "NO_COLOR" not in os.environ
-        self.style = (_ansi(colors["BLUE"], colors["WHITE"]) if color else "", "\033[0m" if color else "")
+        self.style = (
+            _ansi(colors["BLUE"], colors["WHITE"]) if color else "",
+            "\033[0m" if color else "",
+        )
         self.fail_style = _ansi(colors["LTRED"], None) if color else ""
 
     def step(self, label, n=1):
-        """Add n units of work and redraw when the label or percent changed"""
+        """
+        Add n units of work and redraw when the label or percent changed
+        """
+
         self.done = min(self.total, self.done + n)
         pct = self.done * 100 // self.total
         fill = self.done * self.width // self.total
@@ -58,7 +67,10 @@ class Progress:
             sys.stdout.flush()
 
     def finish(self, label, failures):
-        """Fill the bar, then list every failed check under it"""
+        """
+        Fill the bar, then list every failed check under it
+        """
+
         self.done = self.total - 1
         self.step(label)
 
@@ -66,7 +78,9 @@ class Progress:
             sys.stdout.write("\n")
 
         for name, problems in failures:
-            print(f"{self.fail_style}FAIL {name}: {len(problems)} problem(s){self.style[1]}")
+            print(
+                f"{self.fail_style}FAIL {name}: {len(problems)} problem(s){self.style[1]}"
+            )
 
             for p in problems[:20]:
                 print(f"     {p}")
@@ -82,7 +96,11 @@ def _ansi(fg, bg):
 
 
 def check_round_trip(values, glyphs):
-    return [f"byte 0x{b:02X}" for b in range(256) if hcparse.rows_to_value(glyphs[b]) != values[b]]
+    return [
+        f"byte 0x{b:02X}"
+        for b in range(256)
+        if hcparse.rows_to_value(glyphs[b]) != values[b]
+    ]
 
 
 def check_outlines(font_path, glyphs, ascent_px, tick=lambda: None):
@@ -107,8 +125,13 @@ def check_outlines(font_path, glyphs, ascent_px, tick=lambda: None):
                 x = c * px
                 y = (ascent_px - 1 - r) * px
                 # Center plus four points near the corners, inside the pixel
-                pts = [(x + px // 2, y + px // 2), (x + 3, y + 3),
-                       (x + px - 3, y + 3), (x + 3, y + px - 3), (x + px - 3, y + px - 3)]
+                pts = [
+                    (x + px // 2, y + px // 2),
+                    (x + 3, y + 3),
+                    (x + px - 3, y + 3),
+                    (x + 3, y + px - 3),
+                    (x + px - 3, y + px - 3),
+                ]
 
                 if any(inside(name, *p) != glyphs[b][r][c] for p in pts):
                     problems.append(f"byte 0x{b:02X} pixel row {r} col {c}")
@@ -126,7 +149,9 @@ def check_outlines(font_path, glyphs, ascent_px, tick=lambda: None):
     return problems
 
 
-def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lambda: None):
+def check_freetype(
+    font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lambda: None
+):
     rows, cols = len(glyphs[0]), len(glyphs[0][0])
     problems = []
 
@@ -140,7 +165,13 @@ def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lam
                 img = Image.new("L", (w, h), 0)
                 d = ImageDraw.Draw(img)
                 d.fontmode = mode
-                d.text((2 * s, 2 * s + ascent_px * s), chr(PUA_BASE + b), font=font, fill=255, anchor="ls")
+                d.text(
+                    (2 * s, 2 * s + ascent_px * s),
+                    chr(PUA_BASE + b),
+                    font=font,
+                    fill=255,
+                    anchor="ls",
+                )
                 grey = 0
                 wrong = None
 
@@ -148,7 +179,11 @@ def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lam
                     for c in range(w):
                         v = img.getpixel((c, r))
                         gr, gc = (r - 2 * s) // s, (c - 2 * s) // s
-                        want = 255 if 0 <= gr < rows and 0 <= gc < cols and glyphs[b][gr][gc] else 0
+                        want = (
+                            255
+                            if 0 <= gr < rows and 0 <= gc < cols and glyphs[b][gr][gc]
+                            else 0
+                        )
 
                         if v not in (0, 255):
                             grey += 1
@@ -160,7 +195,9 @@ def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lam
                         break
 
                 if wrong:
-                    problems.append(f"{size}px {'aa' if mode == 'L' else 'mono'} byte 0x{b:02X} {wrong}")
+                    problems.append(
+                        f"{size}px {'aa' if mode == 'L' else 'mono'} byte 0x{b:02X} {wrong}"
+                    )
 
                 if grey:
                     problems.append(f"{size}px byte 0x{b:02X} has {grey} grey pixels")
@@ -171,7 +208,10 @@ def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lam
 
 
 def read_bdf(path):
-    """Return {code point: bitmap} from a BDF written by fontbuild.write_bdf"""
+    """
+    Return {code point: bitmap} from a BDF written by fontbuild.write_bdf
+    """
+
     out = {}
     cp, w, rows, in_bitmap = None, None, [], False
 
@@ -193,7 +233,10 @@ def read_bdf(path):
 
 
 def read_psf2(path):
-    """Return (glyph bitmaps, {code point: glyph index}) from a PSF2 file"""
+    """
+    Return (glyph bitmaps, {code point: glyph index}) from a PSF2 file
+    """
+
     raw = path.read_bytes()
     magic, _, hsize, flags, n, size, h, w = struct.unpack_from("<IIIIIIII", raw)
 
@@ -201,8 +244,16 @@ def read_psf2(path):
         raise ValueError(f"{path}: not a PSF2 file")
 
     bpr = (w + 7) // 8
-    glyphs = [[[bool(raw[hsize + i * size + r * bpr + x // 8] & (0x80 >> (x % 8))) for x in range(w)]
-               for r in range(h)] for i in range(n)]
+    glyphs = [
+        [
+            [
+                bool(raw[hsize + i * size + r * bpr + x // 8] & (0x80 >> (x % 8)))
+                for x in range(w)
+            ]
+            for r in range(h)
+        ]
+        for i in range(n)
+    ]
     uni = {}
 
     if flags & PSF2_HAS_UNICODE_TABLE:
@@ -222,7 +273,11 @@ def read_psf2(path):
 def check_bdf(path, glyphs):
     got = read_bdf(path)
     cmap = build_cmap()
-    problems = [f"U+{cp:04X} (byte 0x{b:02X})" for cp, b in cmap.items() if got.get(cp) != glyphs[b]]
+    problems = [
+        f"U+{cp:04X} (byte 0x{b:02X})"
+        for cp, b in cmap.items()
+        if got.get(cp) != glyphs[b]
+    ]
 
     if len(got) != len(cmap):
         problems.append(f"{len(got)} characters, expected {len(cmap)}")
@@ -233,13 +288,20 @@ def check_bdf(path, glyphs):
 def check_psf(path, glyphs):
     got, uni = read_psf2(path)
     problems = [f"glyph 0x{b:02X}" for b in range(256) if got[b] != glyphs[b]]
-    problems += [f"U+{cp:04X} maps to {uni.get(cp)}" for cp, b in build_cmap().items() if uni.get(cp) != b]
+    problems += [
+        f"U+{cp:04X} maps to {uni.get(cp)}"
+        for cp, b in build_cmap().items()
+        if uni.get(cp) != b
+    ]
 
     return problems
 
 
 def check_halo(paths):
-    """The TempleOS Halo TTF and OTF load and hold .notdef plus all 256 glyphs"""
+    """
+    The TempleOS Halo TTF and OTF load and hold .notdef plus all 256 glyphs
+    """
+
     problems = []
 
     for kind in ("ttf", "otf"):

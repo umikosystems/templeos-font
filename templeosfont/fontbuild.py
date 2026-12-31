@@ -27,6 +27,7 @@ opposite, so the OTF builder reverses them. TempleOS Halo rounds every corner wi
 quadratic curve whose control point is the original corner, which keeps the pixel look
 but makes it softer.
 """
+
 import struct
 from dataclasses import dataclass
 
@@ -46,6 +47,7 @@ PSF2_HAS_UNICODE_TABLE = 0x01
 
 # Directions on the lattice, y pointing up
 RIGHT, UP, LEFT, DOWN = (1, 0), (0, 1), (-1, 0), (0, -1)
+
 
 @dataclass
 class FontSpec:
@@ -78,6 +80,7 @@ class FontSpec:
     def ps_name(self):
         return f"{self.family}-{self.style}".replace(" ", "")
 
+
 def unicode_for_byte(b):
     """
     Return the standard Unicode code points (not the PUA one) for byte b
@@ -92,6 +95,7 @@ def unicode_for_byte(b):
 
     return []
 
+
 def build_cmap():
     """Return {code point: byte} for every mapped character"""
     cmap = {}
@@ -103,6 +107,7 @@ def build_cmap():
             cmap.setdefault(cp, b)
 
     return cmap
+
 
 def glyph_name(b):
     """
@@ -118,6 +123,7 @@ def glyph_name(b):
         return UV2AGL.get(cps[0], f"uni{cps[0]:04X}")
 
     return f"templeos{b:02X}"
+
 
 def trace(bitmap, join_diagonals=True):
     """
@@ -189,15 +195,20 @@ def trace(bitmap, join_diagonals=True):
 
         # Keep only the points where the direction changes
         n = len(pts)
-        contours.append([pts[i] for i in range(n) if _cross(pts[i - 1], pts[i], pts[(i + 1) % n])])
+        contours.append(
+            [pts[i] for i in range(n) if _cross(pts[i - 1], pts[i], pts[(i + 1) % n])]
+        )
 
     return contours
+
 
 def _cross(a, b, c):
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
 
+
 def _sign(v):
     return (v > 0) - (v < 0)
+
 
 def draw(pen, contours, unit, x_offset, y_offset, convex_radius=0, concave_radius=0):
     """
@@ -248,6 +259,7 @@ def draw(pen, contours, unit, x_offset, y_offset, convex_radius=0, concave_radiu
 
         pen.closePath()
 
+
 def _notdef(rows, cols):
     """
     Hollow box, one pixel in from the cell, for missing characters
@@ -260,6 +272,7 @@ def _notdef(rows, cols):
             bm[r][c] = r in (1, rows - 2) or c in (1, cols - 2)
 
     return bm
+
 
 def _spacing(spec, bm):
     """
@@ -283,6 +296,7 @@ def _spacing(spec, bm):
     width = (ink[-1] - ink[0] + 1) * spec.pixel
     return (spec.side_bearing - ink[0] * spec.pixel, width + 2 * spec.side_bearing)
 
+
 def build(spec, flavor):
     """
     Return a fontTools TTFont, flavor is 'ttf' or 'otf'
@@ -301,8 +315,15 @@ def build(spec, flavor):
     descender = ascender - spec.upm
 
     def draw_glyph(pen, bm, x_offset):
-        draw(pen, trace(bm, join), spec.pixel, x_offset, y_offset,
-             spec.convex_radius, spec.concave_radius)
+        draw(
+            pen,
+            trace(bm, join),
+            spec.pixel,
+            x_offset,
+            y_offset,
+            spec.convex_radius,
+            spec.concave_radius,
+        )
 
     fb = FontBuilder(spec.upm, isTTF=(flavor == "ttf"))
     fb.setupGlyphOrder(order)
@@ -327,10 +348,17 @@ def build(spec, flavor):
             draw_glyph(ReverseContourPen(pen), bm, x)
             charstrings[name] = pen.getCharString()
 
-        fb.setupCFF(spec.ps_name, {
-            "FullName": f"{spec.family} {spec.style}", "FamilyName": spec.family,
-                     "Weight": spec.style, "isFixedPitch": not spec.proportional
-        }, charstrings, {})
+        fb.setupCFF(
+            spec.ps_name,
+            {
+                "FullName": f"{spec.family} {spec.style}",
+                "FamilyName": spec.family,
+                "Weight": spec.style,
+                "isFixedPitch": not spec.proportional,
+            },
+            charstrings,
+            {},
+        )
 
     metrics = {}
 
@@ -374,7 +402,11 @@ def build(spec, flavor):
         ulCodePageRange2=(1 << 16),  # IBM code page 437 (OEM US)
     )
 
-    fb.setupPost(isFixedPitch=0 if spec.proportional else 1, underlinePosition=-spec.pixel // 2, underlineThickness=spec.pixel)
+    fb.setupPost(
+        isFixedPitch=0 if spec.proportional else 1,
+        underlinePosition=-spec.pixel // 2,
+        underlineThickness=spec.pixel,
+    )
 
     # A fixed date keeps rebuilds byte-identical
     stamp = timestampFromString("Thu Dec 24 00:00:00 2026")
@@ -387,6 +419,7 @@ def build(spec, flavor):
     os2.recalcUnicodeRanges(fb.font)
 
     return fb.font
+
 
 def _add_pixel_hints(font):
     """
@@ -401,7 +434,9 @@ def _add_pixel_hints(font):
     """
     prep = newTable("prep")
     prep.program = ttProgram.Program()
-    prep.program.fromAssembly(["PUSHW[ ]", "511", "SCANCTRL[ ]", "PUSHB[ ]", "4", "SCANTYPE[ ]"])
+    prep.program.fromAssembly(
+        ["PUSHW[ ]", "511", "SCANCTRL[ ]", "PUSHB[ ]", "4", "SCANTYPE[ ]"]
+    )
     font["prep"] = prep
 
     # FreeType runs its autohinter on any TrueType font whose maxp says the largest
@@ -435,12 +470,14 @@ def save_all(spec, out_dir, stem):
 
     return paths
 
+
 def _row_byte(row):
     """
     One bitmap row as a byte, most significant bit first as BDF and PSF2 store it
     """
 
     return sum(0x80 >> x for x, on in enumerate(row) if on)
+
 
 def write_bdf(path, glyphs, family, ascent_px, version, copyright_text):
     """
@@ -491,6 +528,7 @@ def write_bdf(path, glyphs, family, ascent_px, version, copyright_text):
     lines.append("ENDFONT")
     path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
+
 def write_psf2(path, glyphs):
     """
     Write PSF2 for the Linux text console (setfont), with all 256 glyphs in TempleOS
@@ -498,7 +536,17 @@ def write_psf2(path, glyphs):
     """
 
     rows, cols = len(glyphs[0]), len(glyphs[0][0])
-    header = struct.pack("<IIIIIIII", PSF2_MAGIC, 0, 32, PSF2_HAS_UNICODE_TABLE, 256, rows * ((cols + 7) // 8), rows, cols)
+    header = struct.pack(
+        "<IIIIIIII",
+        PSF2_MAGIC,
+        0,
+        32,
+        PSF2_HAS_UNICODE_TABLE,
+        256,
+        rows * ((cols + 7) // 8),
+        rows,
+        cols,
+    )
     data = bytes(_row_byte(row) for g in glyphs for row in g)
     table = bytearray()
 

@@ -27,6 +27,7 @@ The 16 colors come from gr_palette_std in Adam/Gr/GrPalette.HC. Each is a CBGR48
 which is "U16 b,g,r,pad", so in the 64-bit literal blue is the low 16 bits, then green,
 then red. The names and their order come from Kernel/KernelA.HH (BLACK=0 ... WHITE=15).
 """
+
 import re
 from pathlib import Path
 
@@ -34,15 +35,34 @@ FONT_WIDTH = 8
 FONT_HEIGHT = 8
 GLYPH_COUNT = 256
 
-COLOR_NAMES = ["BLACK", "BLUE", "GREEN", "CYAN", "RED", "PURPLE", "BROWN", "LTGRAY",
-               "DKGRAY", "LTBLUE", "LTGREEN", "LTCYAN", "LTRED", "LTPURPLE", "YELLOW", "WHITE"]
+COLOR_NAMES = [
+    "BLACK",
+    "BLUE",
+    "GREEN",
+    "CYAN",
+    "RED",
+    "PURPLE",
+    "BROWN",
+    "LTGRAY",
+    "DKGRAY",
+    "LTBLUE",
+    "LTGREEN",
+    "LTCYAN",
+    "LTRED",
+    "LTPURPLE",
+    "YELLOW",
+    "WHITE",
+]
 
 _DECL = re.compile(rb"U64\s+sys_font_std\s*\[\s*256\s*\]\s*=\s*\{")
 _HEX = re.compile(rb"0x([0-9A-Fa-f]{16})")
 
 
 def read_values(path):
-    """Return the 256 U64 values of sys_font_std from FontStd.HC"""
+    """
+    Return the 256 U64 values of sys_font_std from FontStd.HC
+    """
+
     raw = Path(path).read_bytes()
     m = _DECL.search(raw)
 
@@ -54,7 +74,7 @@ def read_values(path):
     if end < 0:
         raise ValueError(f"{path}: no closing '}};' line found")
 
-    values = [int(h, 16) for h in _HEX.findall(raw[m.end():end])]
+    values = [int(h, 16) for h in _HEX.findall(raw[m.end() : end])]
 
     if len(values) != GLYPH_COUNT:
         raise ValueError(f"{path}: expected {GLYPH_COUNT} glyphs, found {len(values)}")
@@ -63,7 +83,10 @@ def read_values(path):
 
 
 def value_to_rows(value):
-    """Turn one U64 into 8 rows (top first) of 8 booleans (left first)"""
+    """
+    Turn one U64 into 8 rows (top first) of 8 booleans (left first)
+    """
+
     rows = []
 
     for r in range(FONT_HEIGHT):
@@ -74,7 +97,10 @@ def value_to_rows(value):
 
 
 def rows_to_value(rows):
-    """Inverse of value_to_rows, used by the round-trip check"""
+    """
+    Inverse of value_to_rows, used by the round-trip check
+    """
+
     value = 0
 
     for r, row in enumerate(rows):
@@ -86,12 +112,18 @@ def rows_to_value(rows):
 
 
 def read_glyphs(path):
-    """Return a list of 256 bitmaps, each 8 rows of 8 booleans"""
+    """
+    Return a list of 256 bitmaps, each 8 rows of 8 booleans
+    """
+
     return [value_to_rows(v) for v in read_values(path)]
 
 
 def read_palette(path):
-    """Return {name: (r, g, b)} with 8-bit channels"""
+    """
+    Return {name: (r, g, b)} with 8-bit channels
+    """
+
     raw = Path(path).read_text(encoding="latin-1")
     m = re.search(r"gr_palette_std\s*\[\s*COLORS_NUM\s*\]\s*=\s*\{(.*?)\}", raw, re.S)
 

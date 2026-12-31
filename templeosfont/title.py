@@ -27,6 +27,7 @@ steps further along the blade, using a step of (-3, +4) pixels. That step runs a
 the blade almost exactly (it drifts sideways by 0.04 px), so edges and dither carry on
 unchanged across the gap.
 """
+
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -86,7 +87,9 @@ def render(spec, font_path, colors, unit=None):
     if spec.sword:
         # Move the word to where the whole sword fits on the canvas behind it
         grid, origin = _logo_sword(spec.logo_path, tuple(colors.items()))
-        scale = max(1, int(H * 0.98 / len(grid)))  # Largest whole number that fits the height
+        scale = max(
+            1, int(H * 0.98 / len(grid))
+        )  # Largest whole number that fits the height
         lx, ly = LOGO_WORD_CENTER[0] - origin[0], LOGO_WORD_CENTER[1] - origin[1]
         lo, hi = ly * scale, H - (len(grid) - ly) * scale
         cy = min(max(word_y + word.height // 2, lo), hi) if lo <= hi else (lo + hi) // 2
@@ -94,7 +97,10 @@ def render(spec, font_path, colors, unit=None):
 
         # The blade crosses the middle of the word the way it crosses "TempleOS" in the logo
         img = _sprite(grid, scale, colors)
-        pos = (int(word_x + word.width / 2 - lx * scale), int(word_y + word.height / 2 - ly * scale))
+        pos = (
+            int(word_x + word.width / 2 - lx * scale),
+            int(word_y + word.height / 2 - ly * scale),
+        )
 
         _glow(canvas, img, pos, colors["WHITE"], radius=unit * 1.0, strength=0.6)
         canvas.alpha_composite(img, pos)
@@ -115,7 +121,9 @@ def render(spec, font_path, colors, unit=None):
         d = ImageDraw.Draw(canvas)
 
         for m in (t * 3, t * 5):
-            d.rectangle((m, m, W - 1 - m, H - 1 - m), outline=colors["BLUE"] + (255,), width=t)
+            d.rectangle(
+                (m, m, W - 1 - m, H - 1 - m), outline=colors["BLUE"] + (255,), width=t
+            )
 
     return canvas
 
@@ -134,12 +142,14 @@ def _shift(mask, dx, dy):
 
 
 def _fill_holes(mask):
-    """Make every pixel the outside can't reach solid, keeping soft outer edges.
+    """
+    Make every pixel the outside can't reach solid, keeping soft outer edges.
 
     The flood starts at a corner and spreads through everything that is not fully
     opaque, so the soft edge pixels outside keep their values and any gap or faint spot
     enclosed by the sticker becomes solid.
     """
+
     walls = mask.point(lambda v: 255 if v >= 250 else 0)
     ImageDraw.floodfill(walls, (0, 0), 128)
     enclosed = walls.point(lambda v: 0 if v == 128 else 255)
@@ -148,7 +158,10 @@ def _fill_holes(mask):
 
 
 def _bounce_pattern(n):
-    """Small up and down offsets and tilts per letter, like hand-placed stickers"""
+    """
+    Small up and down offsets and tilts per letter, like hand-placed stickers
+    """
+
     ys = [0.0, -0.45, 0.25, -0.2, 0.4, -0.35, 0.15, -0.5, 0.3, -0.1]
     rot = [-4.0, 3.0, -2.0, 5.0, -3.5, 2.5, -5.0, 3.5, -1.5, 4.0]
 
@@ -156,7 +169,10 @@ def _bounce_pattern(n):
 
 
 def _word(spec, font, unit, colors):
-    """Render the title word with all its outline and shadow layers"""
+    """
+    Render the title word with all its outline and shadow layers
+    """
+
     inner = max(2, round(unit * 0.28))
     sticker = max(2, round(unit * 0.85))
     lshadow = max(2, round(unit * 0.32))
@@ -168,7 +184,9 @@ def _word(spec, font, unit, colors):
     ascent, descent = font.getmetrics()
     word_w = int(sum(advances) - tighten * max(0, len(spec.text) - 1)) + 2 * pad
     word_h = ascent + descent + 2 * pad + sdrop
-    masks = {k: Image.new("L", (word_w, word_h), 0) for k in ("fill", "inner", "sticker")}
+    masks = {
+        k: Image.new("L", (word_w, word_h), 0) for k in ("fill", "inner", "sticker")
+    }
     bounce = _bounce_pattern(len(spec.text))
     x = pad
 
@@ -178,8 +196,14 @@ def _word(spec, font, unit, colors):
 
             for key, width in (("fill", 0), ("inner", inner), ("sticker", stroke)):
                 m = Image.new("L", (lw, lh), 0)
-                ImageDraw.Draw(m).text((pad, pad), ch, font=font, fill=255,
-                                       stroke_width=width, stroke_fill=255)
+                ImageDraw.Draw(m).text(
+                    (pad, pad),
+                    ch,
+                    font=font,
+                    fill=255,
+                    stroke_width=width,
+                    stroke_fill=255,
+                )
 
                 if rot:
                     m = m.rotate(rot, resample=Image.BICUBIC, center=(lw / 2, lh / 2))
@@ -221,10 +245,15 @@ def _background(canvas, colors, unit):
     # Soft white light in two corners
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
-    for (gx, gy), r in (((W * 0.85, H * 0.05), W * 0.28), ((W * 0.12, H * 0.95), W * 0.24)):
+    for (gx, gy), r in (
+        ((W * 0.85, H * 0.05), W * 0.28),
+        ((W * 0.12, H * 0.95), W * 0.24),
+    ):
         m = Image.new("L", (W, H), 0)
         ImageDraw.Draw(m).ellipse((gx - r, gy - r, gx + r, gy + r), fill=60)
-        _paste_color(glow, m.filter(ImageFilter.GaussianBlur(r * 0.45)), colors["WHITE"])
+        _paste_color(
+            glow, m.filter(ImageFilter.GaussianBlur(r * 0.45)), colors["WHITE"]
+        )
 
     canvas.alpha_composite(glow)
 
@@ -232,9 +261,17 @@ def _background(canvas, colors, unit):
     d = ImageDraw.Draw(canvas)
     lw = max(1, unit // 10)
 
-    for cxr, cyr, r in ((W * 0.5, H * 0.52, H * 0.62), (W * 0.5, H * 0.52, H * 0.86),
-                        (W * 0.06, H * 0.32, H * 0.06), (W * 0.93, H * 0.8, H * 0.05)):
-        d.ellipse((cxr - r, cyr - r, cxr + r, cyr + r), outline=colors["WHITE"] + (90,), width=lw)
+    for cxr, cyr, r in (
+        (W * 0.5, H * 0.52, H * 0.62),
+        (W * 0.5, H * 0.52, H * 0.86),
+        (W * 0.06, H * 0.32, H * 0.06),
+        (W * 0.93, H * 0.8, H * 0.05),
+    ):
+        d.ellipse(
+            (cxr - r, cyr - r, cxr + r, cyr + r),
+            outline=colors["WHITE"] + (90,),
+            width=lw,
+        )
 
     # Faint blue grid of TempleOS character cells at the title's scale
     grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -251,7 +288,10 @@ def _background(canvas, colors, unit):
 
 
 def _sprite(grid, scale, colors):
-    """Render a sprite grid to an RGBA image with hard pixel edges"""
+    """
+    Render a sprite grid to an RGBA image with hard pixel edges
+    """
+
     h, w = len(grid), len(grid[0])
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     px = img.load()
@@ -265,7 +305,10 @@ def _sprite(grid, scale, colors):
 
 
 def _outlined(grid, color):
-    """Add a one-pixel outline around every filled pixel (4-neighborhood)"""
+    """
+    Add a one-pixel outline around every filled pixel (4-neighborhood)
+    """
+
     h, w = len(grid) + 2, len(grid[0]) + 2
     src = [[None] * w] + [[None] + row + [None] for row in grid] + [[None] * w]
     out = [row[:] for row in src]
@@ -284,7 +327,10 @@ def _outlined(grid, color):
 
 
 def _halo(w=33, h=11, band=3.2):
-    """A gold ring seen at an angle, outlined in brown, with a white glint"""
+    """
+    A gold ring seen at an angle, outlined in brown, with a white glint
+    """
+
     grid = [[None] * w for _ in range(h)]
     cx, cy = (w - 1) / 2, (h - 1) / 2
     ax, ay = w / 2, h / 2
@@ -310,15 +356,24 @@ def _halo(w=33, h=11, band=3.2):
 
 @lru_cache(maxsize=None)
 def _logo_sword(path, color_items):
-    """Return the sword as a sprite grid and the (x, y) in the logo of its top-left corner"""
+    """
+    Return the sword as a sprite grid and the (x, y) in the logo of its top-left corner
+    """
+
     lut = {rgb: name for name, rgb in color_items}
     arr = np.array(Image.open(path).convert("RGB"))
     h, w, _ = arr.shape
-    grid = [[lut.get(tuple(int(v) for v in arr[y, x])) for x in range(w)] for y in range(h)]
+    grid = [
+        [lut.get(tuple(int(v) for v in arr[y, x])) for x in range(w)] for y in range(h)
+    ]
 
     # Blade axis from its white and light gray pixels, leaving out the birds
-    pts = [(x, y) for y in range(h) for x in range(w)
-           if grid[y][x] in ("WHITE", "LTGRAY") and not (y < 108 and x < 170)]
+    pts = [
+        (x, y)
+        for y in range(h)
+        for x in range(w)
+        if grid[y][x] in ("WHITE", "LTGRAY") and not (y < 108 and x < 170)
+    ]
     p = np.array(pts, dtype=float)
     center = p.mean(axis=0)
     d = np.linalg.svd(p - center)[2][0]
@@ -342,16 +397,24 @@ def _logo_sword(path, color_items):
                 if col in ("WHITE", "LTGRAY"):
                     out[y][x] = col
                 elif col != "LTCYAN" and not in_guard:
-                    out[y][x] = _hidden_blade(grid, x, y, w, h)  # Hidden behind the beam or text
+                    out[y][x] = _hidden_blade(
+                        grid, x, y, w, h
+                    )  # Hidden behind the beam or text
 
     rows = [i for i, r in enumerate(out) if any(r)]
     cols = [j for j in range(w) if any(r[j] for r in out)]
 
-    return [r[cols[0]:cols[-1] + 1] for r in out[rows[0]:rows[-1] + 1]], (cols[0], rows[0])
+    return [r[cols[0] : cols[-1] + 1] for r in out[rows[0] : rows[-1] + 1]], (
+        cols[0],
+        rows[0],
+    )
 
 
 def _hidden_blade(grid, x, y, w, h):
-    """Blade pixel for a hidden spot, the nearest visible one along the blade"""
+    """
+    Blade pixel for a hidden spot, the nearest visible one along the blade
+    """
+
     for k in range(1, 60):
         for sign in (1, -1):
             xx, yy = x + sign * k * SWORD_STEP[0], y + sign * k * SWORD_STEP[1]
