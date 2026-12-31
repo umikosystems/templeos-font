@@ -17,8 +17,13 @@ Four independent checks, each over all 256 glyphs:
    character map at 8, 16, 24 and 32 pixels, with and without antialiasing, and the
    picture must equal the bitmap scaled up, with no grey pixels at all.
 4. Bitmap formats: the BDF and PSF2 files are read back and compared.
+
+While they run, a progress bar in the style of a TempleOS window (blue on white, drawn
+with the font's own block characters) shows how far along the build is.
 """
+import os
 import struct
+import sys
 
 from fontTools.pens.pointInsidePen import PointInsidePen
 from fontTools.ttLib import TTFont
@@ -28,32 +33,59 @@ from . import hcparse
 from .fontbuild import PSF2_HAS_UNICODE_TABLE, PSF2_MAGIC, PUA_BASE, build_cmap
 
 
-class Report:
-    def __init__(self):
-        self.lines = []
-        self.failures = 0
+class Progress:
+    """One-line progress bar in the terminal, blue on white like a TempleOS window"""
 
-    def check(self, name, problems):
-        if problems:
-            self.failures += len(problems)
-            self.lines.append(f"FAIL  {name}: {len(problems)} problem(s)")
-            self.lines += [f"        {p}" for p in problems[:20]]
-        else:
-            self.lines.append(f"PASS  {name}")
+    def __init__(self, total, colors, width=32):
+        self.total, self.width, self.done = total, width, 0
+        self.shown = None
+        self.tty = sys.stdout.isatty()
+        color = self.tty and "NO_COLOR" not in os.environ
+        self.style = (_ansi(colors["BLUE"], colors["WHITE"]) if color else "", "\033[0m" if color else "")
+        self.fail_style = _ansi(colors["LTRED"], None) if color else ""
 
-    @property
-    def ok(self):
-        return self.failures == 0
+    def step(self, label, n=1):
+        """Add n units of work and redraw when the label or percent changed"""
+        self.done = min(self.total, self.done + n)
+        pct = self.done * 100 // self.total
+        fill = self.done * self.width // self.total
 
-    def text(self):
-        return "\n".join(self.lines) + "\n"
+        if self.tty and (label, pct) != self.shown:
+            self.shown = (label, pct)
+            bar = "\u2588" * fill + "\u2591" * (self.width - fill)
+            line = f" {bar} {pct:3d}%  {label:<40.40}"
+            sys.stdout.write(f"\r{self.style[0]}{line}{self.style[1]}")
+            sys.stdout.flush()
+
+    def finish(self, label, failures):
+        """Fill the bar, then list every failed check under it"""
+        self.done = self.total - 1
+        self.step(label)
+
+        if self.tty:
+            sys.stdout.write("\n")
+
+        for name, problems in failures:
+            print(f"{self.fail_style}FAIL {name}: {len(problems)} problem(s){self.style[1]}")
+
+            for p in problems[:20]:
+                print(f"     {p}")
+
+
+def _ansi(fg, bg):
+    code = "\033[38;2;%d;%d;%dm" % fg
+
+    if bg:
+        code += "\033[48;2;%d;%d;%dm" % bg
+
+    return code
 
 
 def check_round_trip(values, glyphs):
     return [f"byte 0x{b:02X}" for b in range(256) if hcparse.rows_to_value(glyphs[b]) != values[b]]
 
 
-def check_outlines(font_path, glyphs, ascent_px):
+def check_outlines(font_path, glyphs, ascent_px, tick=lambda: None):
     font = TTFont(font_path)
     gs = font.getGlyphSet()
     cmap = font.getBestCmap()
@@ -84,6 +116,8 @@ def check_outlines(font_path, glyphs, ascent_px):
         if font["hmtx"][name][0] != cols * px:
             problems.append(f"byte 0x{b:02X} advance {font['hmtx'][name][0]}")
 
+        tick()
+
     # The character map must reach the right glyph for every standard code point
     for cp, b in build_cmap().items():
         if cmap.get(cp) != cmap[PUA_BASE + b]:
@@ -92,7 +126,7 @@ def check_outlines(font_path, glyphs, ascent_px):
     return problems
 
 
-def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32)):
+def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32), tick=lambda: None):
     rows, cols = len(glyphs[0]), len(glyphs[0][0])
     problems = []
 
@@ -130,6 +164,8 @@ def check_freetype(font_path, glyphs, ascent_px, sizes=(8, 16, 24, 32)):
 
                 if grey:
                     problems.append(f"{size}px byte 0x{b:02X} has {grey} grey pixels")
+
+                tick()
 
     return problems
 

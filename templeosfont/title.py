@@ -5,19 +5,18 @@ templeosfont/title.py
 The title art
 
 Title art in the colors of the original TempleOS logo: big lettering in the TempleOS
-Halo font with the logo's own sword behind it, a halo above, sparkles around it and an
-optional tagline and command line in the exact TempleOS font.
+Halo font with the logo's own sword behind it and a halo above.
 
 The letters are yellow with a black outline and a dark gray shadow down and to the
 right, like "TempleOS" in the logo, on a light cyan background. A white sticker outline
 and small tilts add the anime touch.
 
 Every color is one of TempleOS's 16. The soft glows behind the halo and sword and the
-corner light are the only non-palette touches, and glow=False turns the glows off.
+corner light are the only non-palette touches.
 
-The small pieces (halo, sparkles, heart, cross) are sprites: lists of rows of color
-names, or None for see-through, drawn on a small grid and scaled up with hard pixel
-edges, the way TempleOS draws its own sprites.
+The halo and the sword are sprites: lists of rows of color names, or None for
+see-through, drawn on a small grid and scaled up with hard pixel edges, the way TempleOS
+draws its own sprites.
 
 The sword is lifted out of the logo (source/TempleOS-logo.png, 350x290, only TempleOS
 palette colors) pixel for pixel: the white and light gray dithered blade, the gold
@@ -40,53 +39,41 @@ GUARD_T = (95.0, 170.0)  # Where the crossguard sits along the axis
 GUARD_HALF_WIDTH = 42.0
 LOGO_WORD_CENTER = (171, 125)  # Middle of "TempleOS" in the logo
 
-SPARKLE_COLORS = ["WHITE", "YELLOW", "WHITE", "LTRED", "WHITE", "YELLOW", "YELLOW", "WHITE"]
-
 
 @dataclass
 class TitleSpec:
     text: str = "TempleOS"
-    tagline: str = "God's official temple"
-    command: str = ""  # Shown in a pill under the tagline, e.g. "C:/Home>Dir;"
     width: int = 2560
     height: int = 1440
-    transparent: bool = False
+    transparent: bool = False  # No background or border, only the title, sword and halo
     sword: bool = True
     halo: bool = True
-    sparkles: bool = True
-    glow: bool = True
-    bounce: bool = True
-    frame: bool = True  # TempleOS-style double blue border around the art
     logo_path: str = ""  # TempleOS logo PNG, for the sword
 
 
-def render(spec, halo_font_path, exact_font_path, colors, unit=None):
+def render(spec, font_path, colors, unit=None):
     W, H = spec.width, spec.height
 
     if unit is None:
         # Font pixel size in output pixels, fitting the title into about 70% of the width
-        probe = ImageFont.truetype(str(halo_font_path), 800)
+        probe = ImageFont.truetype(str(font_path), 800)
         text_w_em = probe.getlength(spec.text) / 800  # In ems (1 em = 8 font pixels)
         unit = max(4, int(W * 0.70 / (text_w_em * 8)))
         unit = min(unit, int(H * 0.28 / 8))
 
-    font = ImageFont.truetype(str(halo_font_path), unit * 8)
+    font = ImageFont.truetype(str(font_path), unit * 8)
     word = _word(spec, font, unit, colors)
 
-    # Vertical layout from the top, halo, word, tagline and command
-    tag_unit = max(2, round(unit * 0.34))
-    exact = ImageFont.truetype(str(exact_font_path), tag_unit * 8)
-    tag_h = tag_unit * 8 if spec.tagline else 0
-    cmd_h = tag_unit * 14 if spec.command else 0
+    # Vertical layout with the halo above the word
     sp = max(1, round(unit * 0.55))  # Sprite pixel size
     halo_h = 16 * sp if spec.halo else 0
-    block_h = halo_h + word.height + (tag_h + unit * 2 if tag_h else 0) + (cmd_h + unit if cmd_h else 0)
+    block_h = halo_h + word.height
 
     if block_h > H * 0.86 and unit > 4:
         # Too tall (short titles get big letters), so shrink and lay out again
         smaller = max(4, min(unit - 1, int(unit * H * 0.84 / block_h)))
 
-        return render(spec, halo_font_path, exact_font_path, colors, unit=smaller)
+        return render(spec, font_path, colors, unit=smaller)
 
     word_x = (W - word.width) // 2
     word_y = (H - block_h) // 2 + halo_h
@@ -109,9 +96,7 @@ def render(spec, halo_font_path, exact_font_path, colors, unit=None):
         img = _sprite(grid, scale, colors)
         pos = (int(word_x + word.width / 2 - lx * scale), int(word_y + word.height / 2 - ly * scale))
 
-        if spec.glow:
-            _glow(canvas, img, pos, colors["WHITE"], radius=unit * 1.0, strength=0.6)
-
+        _glow(canvas, img, pos, colors["WHITE"], radius=unit * 1.0, strength=0.6)
         canvas.alpha_composite(img, pos)
 
     if spec.halo:
@@ -119,26 +104,12 @@ def render(spec, halo_font_path, exact_font_path, colors, unit=None):
         img = _sprite(_halo(), max(1, round(sp * 0.8)), colors)
         pos = (cx - img.width // 2, word_y - 2 * sp - img.height)
 
-        if spec.glow:
-            _glow(canvas, img, pos, colors["YELLOW"], radius=unit * 1.6, strength=0.9)
-
+        _glow(canvas, img, pos, colors["YELLOW"], radius=unit * 1.6, strength=0.9)
         canvas.alpha_composite(img, pos)
 
     canvas.alpha_composite(word, (word_x, word_y))
 
-    if spec.sparkles:
-        _sparkles(canvas, colors, sp, (word_x, word_y, word_x + word.width, word_y + word.height))
-
-    y = word_y + word.height + unit * 2
-
-    if spec.tagline:
-        _exact_text(canvas, spec.tagline, exact, tag_unit, cx, y, colors)
-        y += tag_h + unit * 2
-
-    if spec.command:
-        _command_pill(canvas, spec.command, exact, tag_unit, cx, y, colors)
-
-    if spec.frame and not spec.transparent:
+    if not spec.transparent:
         # Double blue border, the way TempleOS draws window edges
         t = max(2, unit // 6)
         d = ImageDraw.Draw(canvas)
@@ -198,7 +169,7 @@ def _word(spec, font, unit, colors):
     word_w = int(sum(advances) - tighten * max(0, len(spec.text) - 1)) + 2 * pad
     word_h = ascent + descent + 2 * pad + sdrop
     masks = {k: Image.new("L", (word_w, word_h), 0) for k in ("fill", "inner", "sticker")}
-    bounce = _bounce_pattern(len(spec.text)) if spec.bounce else [(0, 0)] * len(spec.text)
+    bounce = _bounce_pattern(len(spec.text))
     x = pad
 
     for ch, adv, (dy, rot) in zip(spec.text, advances, bounce):
@@ -241,55 +212,6 @@ def _glow(canvas, sprite, pos, color, radius, strength):
     big = big.filter(ImageFilter.GaussianBlur(radius))
     big = big.point(lambda v: min(255, int(v * strength)))
     _paste_color(canvas, big, color, (pos[0] - pad, pos[1] - pad))
-
-
-def _hard_text(text, font, size, xy):
-    """Text mask with hard pixels, for the exact font"""
-    mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).text(xy, text, font=font, fill=255)
-
-    return mask.point(lambda v: 255 if v >= 128 else 0)
-
-
-def _exact_text(canvas, text, font, u, cx, y, colors):
-    """Draw text in the exact TempleOS font in blue, with a thin white edge so the line
-    stays readable where it crosses the sword"""
-    w = int(font.getlength(text))
-    mask = _hard_text(text, font, (w + 4 * u, 10 * u), (2 * u, u))
-    pos = (cx - mask.width // 2, y - u)
-    _paste_color(canvas, mask.filter(ImageFilter.MaxFilter(2 * max(1, u // 2) + 1)), colors["WHITE"], pos)
-    _paste_color(canvas, mask, colors["BLUE"], pos)
-
-
-def _command_pill(canvas, text, font, u, cx, y, colors):
-    w = int(font.getlength(text))
-    pw, ph = w + 8 * u, 14 * u
-    x0 = cx - pw // 2
-    ImageDraw.Draw(canvas).rounded_rectangle((x0, y, x0 + pw, y + ph), radius=ph // 2,
-                                             fill=colors["WHITE"] + (255,), outline=colors["BLUE"] + (255,),
-                                             width=max(2, u // 2))
-    mask = _hard_text(text, font, (w + 2 * u, 10 * u), (u, u))
-    _paste_color(canvas, mask, colors["BLUE"], (cx - mask.width // 2, y + 2 * u))
-
-
-def _sparkles(canvas, colors, sp, box):
-    x0, y0, x1, y1 = box
-    h = y1 - y0
-    c = SPARKLE_COLORS
-    items = [
-        (_sparkle(6, c[0], "YELLOW", fat=1.7), (x1 - 2 * sp, y0 - 7 * sp)),
-        (_sparkle(3, c[1], "WHITE"), (x1 + 6 * sp, y0 - 14 * sp)),
-        (_plus(2, c[2]), (x1 + 13 * sp, y0 - 6 * sp)),
-        (_heart(c[3]), (x1 - 13 * sp, y0 - 3 * sp)),
-        (_sparkle(4, c[4], "YELLOW", fat=1.4), (x0 - 9 * sp, y0 + h // 3)),
-        (_plus(1, c[5]), (x0 - 2 * sp, y0 - 4 * sp)),
-        (_pattern([".#.", "###", ".#.", ".#.", ".#."], c[6]), (x0 + 4 * sp, y1 - 1 * sp)),
-        (_sparkle(2, c[7], "YELLOW"), (x1 + 3 * sp, y1 - 2 * sp)),
-    ]
-
-    for grid, (x, y) in items:
-        img = _sprite(grid, sp, colors)
-        canvas.alpha_composite(img, (int(x - img.width / 2), int(y - img.height / 2)))
 
 
 def _background(canvas, colors, unit):
@@ -342,11 +264,6 @@ def _sprite(grid, scale, colors):
     return img.resize((w * scale, h * scale), Image.NEAREST)
 
 
-def _pattern(lines, color):
-    """Sprite from text rows, # is filled and anything else is see-through"""
-    return [[color if ch == "#" else None for ch in line] for line in lines]
-
-
 def _outlined(grid, color):
     """Add a one-pixel outline around every filled pixel (4-neighborhood)"""
     h, w = len(grid) + 2, len(grid[0]) + 2
@@ -389,40 +306,6 @@ def _halo(w=33, h=11, band=3.2):
                 break
 
     return _outlined(grid, "BROWN")
-
-
-def _sparkle(n, color, core, fat=1.0):
-    """Four-pointed twinkle star with arms n pixels long, fat above 1 makes it chunkier"""
-    size = 2 * n + 1
-    grid = [[None] * size for _ in range(size)]
-
-    for r in range(size):
-        for c in range(size):
-            dx, dy = abs(c - n), abs(r - n)
-
-            if (dx == 0 and dy <= n) or (dy == 0 and dx <= n) or (dx + 1) * (dy + 1) <= (n + 1) * fat:
-                grid[r][c] = color
-
-    grid[n][n] = core
-
-    return grid
-
-
-def _plus(n, color):
-    size = 2 * n + 1
-    grid = [[None] * size for _ in range(size)]
-
-    for i in range(size):
-        grid[n][i] = grid[i][n] = color
-
-    return grid
-
-
-def _heart(color):
-    grid = _pattern([".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."], color)
-    grid[1][1] = "WHITE"
-
-    return grid
 
 
 @lru_cache(maxsize=None)

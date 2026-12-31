@@ -47,7 +47,6 @@ PSF2_HAS_UNICODE_TABLE = 0x01
 # Directions on the lattice, y pointing up
 RIGHT, UP, LEFT, DOWN = (1, 0), (0, 1), (-1, 0), (0, -1)
 
-
 @dataclass
 class FontSpec:
     family: str
@@ -59,9 +58,6 @@ class FontSpec:
     advance_px: int  # Advance width in bitmap pixels
     convex_radius: int = 0  # Rounding of outward corners, in font units
     concave_radius: int = 0  # Rounding of inward corners, in font units
-    # Proportional spacing gives each glyph its ink width plus side_bearing on both
-    # sides. Glyphs whose ink reaches the left or right edge of the cell (box drawing,
-    # blocks, wide letters) keep the full cell so lines still join up.
     proportional: bool = False
     side_bearing: int = 0  # Font units
     space_px: int = 0  # Advance of blank glyphs, in bitmap pixels
@@ -82,9 +78,11 @@ class FontSpec:
     def ps_name(self):
         return f"{self.family}-{self.style}".replace(" ", "")
 
-
 def unicode_for_byte(b):
-    """Return the standard Unicode code points (not the PUA one) for byte b"""
+    """
+    Return the standard Unicode code points (not the PUA one) for byte b
+    """
+
     if 0x20 <= b <= 0x7E:
         # A no-break space looks like a space
         return [b, 0x00A0] if b == 0x20 else [b]
@@ -93,7 +91,6 @@ def unicode_for_byte(b):
         return [ord(bytes([b]).decode("cp437"))]
 
     return []
-
 
 def build_cmap():
     """Return {code point: byte} for every mapped character"""
@@ -107,9 +104,11 @@ def build_cmap():
 
     return cmap
 
-
 def glyph_name(b):
-    """Readable, stable PostScript glyph name for byte b"""
+    """
+    Readable, stable PostScript glyph name for byte b
+    """
+
     if b == 0x20:
         return "space"
 
@@ -120,9 +119,9 @@ def glyph_name(b):
 
     return f"templeos{b:02X}"
 
-
 def trace(bitmap, join_diagonals=True):
-    """Trace a bitmap (rows top first) into lattice polygons.
+    """
+    Trace a bitmap (rows top first) into lattice polygons.
 
     Returns a list of contours, each a list of (x, y) lattice corners with y pointing
     up and y=0 at the bottom of the grid. Collinear points are removed, so every point
@@ -139,7 +138,7 @@ def trace(bitmap, join_diagonals=True):
     right = lambda d: (d[1], -d[0])
     first, last = (left, right) if join_diagonals else (right, left)
     h = len(bitmap)
-    edges = {}  # Start point to the directions still unused
+    edges = {}
 
     def add(p, d):
         q = (p[0] + d[0], p[1] + d[1])
@@ -152,8 +151,8 @@ def trace(bitmap, join_diagonals=True):
 
     for r, row in enumerate(bitmap):
         for c, on in enumerate(row):
+            # Clockwise square, up, right, down, left
             if on:
-                # Clockwise square, up, right, down, left
                 y = h - 1 - r
                 add((c, y), UP)
                 add((c, y + 1), RIGHT)
@@ -194,17 +193,17 @@ def trace(bitmap, join_diagonals=True):
 
     return contours
 
-
 def _cross(a, b, c):
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-
 
 def _sign(v):
     return (v > 0) - (v < 0)
 
-
 def draw(pen, contours, unit, x_offset, y_offset, convex_radius=0, concave_radius=0):
-    """Draw traced contours with a fontTools pen, rounding corners if asked"""
+    """
+    Draw traced contours with a fontTools pen, rounding corners if asked
+    """
+
     for poly in contours:
         pts = [(x * unit + x_offset, y * unit + y_offset) for x, y in poly]
         n = len(pts)
@@ -249,9 +248,11 @@ def draw(pen, contours, unit, x_offset, y_offset, convex_radius=0, concave_radiu
 
         pen.closePath()
 
-
 def _notdef(rows, cols):
-    """Hollow box, one pixel in from the cell, for missing characters"""
+    """
+    Hollow box, one pixel in from the cell, for missing characters
+    """
+
     bm = [[False] * cols for _ in range(rows)]
 
     for r in range(1, rows - 1):
@@ -260,9 +261,11 @@ def _notdef(rows, cols):
 
     return bm
 
-
 def _spacing(spec, bm):
-    """Return (x offset, advance) in font units for one bitmap"""
+    """
+    Return (x offset, advance) in font units for one bitmap
+    """
+
     cols = len(bm[0])
     full = (0, spec.advance_px * spec.pixel)
 
@@ -278,12 +281,13 @@ def _spacing(spec, bm):
         return full
 
     width = (ink[-1] - ink[0] + 1) * spec.pixel
-
     return (spec.side_bearing - ink[0] * spec.pixel, width + 2 * spec.side_bearing)
 
-
 def build(spec, flavor):
-    """Return a fontTools TTFont, flavor is 'ttf' or 'otf'"""
+    """
+    Return a fontTools TTFont, flavor is 'ttf' or 'otf'
+    """
+
     order = [".notdef"] + [glyph_name(b) for b in range(256)]
 
     if len(set(order)) != len(order):
@@ -323,10 +327,10 @@ def build(spec, flavor):
             draw_glyph(ReverseContourPen(pen), bm, x)
             charstrings[name] = pen.getCharString()
 
-        fb.setupCFF(spec.ps_name,
-                    {"FullName": f"{spec.family} {spec.style}", "FamilyName": spec.family,
-                     "Weight": spec.style, "isFixedPitch": not spec.proportional},
-                    charstrings, {})
+        fb.setupCFF(spec.ps_name, {
+            "FullName": f"{spec.family} {spec.style}", "FamilyName": spec.family,
+                     "Weight": spec.style, "isFixedPitch": not spec.proportional
+        }, charstrings, {})
 
     metrics = {}
 
@@ -350,6 +354,7 @@ def build(spec, flavor):
         "licenseDescription": spec.license,
         "designer": spec.designer,
     }
+
     fb.setupNameTable({k: v for k, v in names.items() if v})
 
     fb.setupOS2(
@@ -368,8 +373,8 @@ def build(spec, flavor):
         ulCodePageRange1=(1 << 0) | (1 << 30) | (1 << 31),  # Latin 1, OEM, Symbol
         ulCodePageRange2=(1 << 16),  # IBM code page 437 (OEM US)
     )
-    fb.setupPost(isFixedPitch=0 if spec.proportional else 1, underlinePosition=-spec.pixel // 2,
-                 underlineThickness=spec.pixel)
+
+    fb.setupPost(isFixedPitch=0 if spec.proportional else 1, underlinePosition=-spec.pixel // 2, underlineThickness=spec.pixel)
 
     # A fixed date keeps rebuilds byte-identical
     stamp = timestampFromString("Thu Dec 24 00:00:00 2026")
@@ -383,9 +388,9 @@ def build(spec, flavor):
 
     return fb.font
 
-
 def _add_pixel_hints(font):
-    """Give the TrueType font a tiny control program and a gasp table.
+    """
+    Give the TrueType font a tiny control program and a gasp table.
 
     The outlines already sit on the pixel grid, so they need no real hints. Without any
     bytecode, though, FreeType treats the font as unhinted and runs its autohinter,
@@ -411,7 +416,10 @@ def _add_pixel_hints(font):
 
 
 def save_all(spec, out_dir, stem):
-    """Write stem.ttf, stem.otf, stem.woff and stem.woff2 into out_dir"""
+    """
+    Write stem.ttf, stem.otf, stem.woff and stem.woff2 into out_dir
+    """
+
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = {}
 
@@ -427,18 +435,23 @@ def save_all(spec, out_dir, stem):
 
     return paths
 
-
 def _row_byte(row):
-    """One bitmap row as a byte, most significant bit first as BDF and PSF2 store it"""
+    """
+    One bitmap row as a byte, most significant bit first as BDF and PSF2 store it
+    """
+
     return sum(0x80 >> x for x, on in enumerate(row) if on)
 
-
 def write_bdf(path, glyphs, family, ascent_px, version, copyright_text):
-    """Write the bitmaps as BDF, for X11 and bitmap-font tools"""
+    """
+    Write the bitmaps as BDF, for X11 and bitmap-font tools
+    """
+
     rows, cols = len(glyphs[0]), len(glyphs[0][0])
     descent = rows - ascent_px
     # One BDF glyph per code point, since BDF has no shared glyphs
     entries = sorted(build_cmap().items())
+
     lines = [
         "STARTFONT 2.1",
         f"FONT -TempleOS-{family}-Medium-R-Normal--{rows}-{rows * 10}-75-75-C-{cols * 10}-ISO10646-1",
@@ -478,13 +491,14 @@ def write_bdf(path, glyphs, family, ascent_px, version, copyright_text):
     lines.append("ENDFONT")
     path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
-
 def write_psf2(path, glyphs):
-    """Write PSF2 for the Linux text console (setfont), with all 256 glyphs in TempleOS
-    byte order and a Unicode table"""
+    """
+    Write PSF2 for the Linux text console (setfont), with all 256 glyphs in TempleOS
+    byte order and a Unicode table
+    """
+
     rows, cols = len(glyphs[0]), len(glyphs[0][0])
-    header = struct.pack("<IIIIIIII", PSF2_MAGIC, 0, 32, PSF2_HAS_UNICODE_TABLE, 256,
-                         rows * ((cols + 7) // 8), rows, cols)
+    header = struct.pack("<IIIIIIII", PSF2_MAGIC, 0, 32, PSF2_HAS_UNICODE_TABLE, 256, rows * ((cols + 7) // 8), rows, cols)
     data = bytes(_row_byte(row) for g in glyphs for row in g)
     table = bytearray()
 

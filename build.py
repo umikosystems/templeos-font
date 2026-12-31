@@ -6,14 +6,13 @@ TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosyst
 build.py
 The build script
 
-Generate the TempleOS fonts, check them, and draw the previews and title art.
+Build the TempleOS fonts and check them, or draw title art with them.
 
-    python3 build.py                 Build everything into dist/
-    python3 build.py --fetch         Download the TempleOS source files first
-    python3 build.py --title-only --title "HolyPSP" --tagline "PSP on TempleOS"
-                                     Only draw a title image (fonts must exist)
+    python3 build.py                     Build and check the fonts into dist/fonts
+    python3 build.py --fetch             Download the TempleOS source files first
+    python3 build.py --title "HolyPSP"   Draw title art into dist/title
 
-See README.md for the options and how to install the fonts.
+See README.md for how to install the fonts.
 """
 import argparse
 import hashlib
@@ -25,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from templeosfont import fontbuild, hcparse, preview, title, verify  # noqa: E402
+from templeosfont import fontbuild, hcparse, title, verify  # noqa: E402
 
 VERSION = "1.000"
 TEMPLEOS_COMMIT = "c26482bb6ad3f80106d28504ec5db3c6a360732c"
@@ -41,23 +40,6 @@ COPYRIGHT = ("Glyphs from TempleOS by Terry A. Davis (Kernel/FontStd.HC), which 
              "credits to FreeDOS. Both are public domain.")
 LICENSE = ("Public domain. The glyph data is public domain, and this font file is dedicated "
            "to the public domain too: use, change and share it freely.")
-
-SAMPLE_LINES = [
-    "TempleOS V5.03",
-    "",
-    "U0 Hello()",
-    "{",
-    '  "In the beginning God created\\n";',
-    "  I64 i;",
-    "",
-    "  for (i=0;i<3;i++) {",
-    '    "%d: Holy C\\n",i;',
-    "  }",
-    "}",
-    "// box: \xda\xc4\xc4\xbf \xc9\xcd\xcd\xbb  shade: \xb0\xb1\xb2\xdb",
-    "C:/Home>Hello;",
-]
-
 
 def fetch_sources(dest):
     dest.mkdir(parents=True, exist_ok=True)
@@ -96,77 +78,70 @@ def halo_spec(glyphs):
     )
 
 
-def build_fonts(src, dist):
+def build_fonts(src, dist, colors):
+    """Build every font file into dist/fonts with a progress bar, then check them all"""
     fonts = dist / "fonts"
+    shutil.rmtree(fonts, ignore_errors=True)
     glyphs = hcparse.read_glyphs(src / "FontStd.HC")
+    values = hcparse.read_values(src / "FontStd.HC")
+    bar = verify.Progress(4 * 256 + 256 + 4 * 256 + 2 * 4 * 2 * 256 + 3, colors)
+    failures = []
+
+    def tick(label):
+        return lambda: bar.step(label)
+
+    def check(label, problems):
+        if problems:
+            failures.append((label, problems))
+
+    bar.step("Building TempleOS", 0)
     exact = fontbuild.save_all(exact_spec(glyphs), fonts, "TempleOS-Regular")
+    bar.step("Building TempleOS bitmaps", 256)
     fontbuild.write_bdf(fonts / "TempleOS-8x8.bdf", glyphs, "TempleOS", 7, VERSION,
                         "Public domain, from TempleOS Kernel/FontStd.HC")
     fontbuild.write_psf2(fonts / "TempleOS-8x8.psf", glyphs)
+    bar.step("Building TempleOS Halo", 512)
     halo = fontbuild.save_all(halo_spec(glyphs), fonts, "TempleOSHalo-Regular")
-
-    return glyphs, exact, halo
-
-
-def run_checks(src, dist, glyphs, exact, halo):
-    values = hcparse.read_values(src / "FontStd.HC")
-    fonts = dist / "fonts"
-    rep = verify.Report()
-    rep.check("Bitmaps turn back into the exact U64 values in FontStd.HC",
-              verify.check_round_trip(values, glyphs))
+    bar.step("Checking FontStd.HC round trip", 256)
+    check("Bitmaps turn back into the exact U64 values in FontStd.HC",
+          verify.check_round_trip(values, glyphs))
+    bar.step("Checking FontStd.HC round trip", 256)
 
     for kind in ("ttf", "otf", "woff", "woff2"):
-        rep.check(f"{exact[kind].name}: outlines match every pixel of all 256 glyphs",
-                  verify.check_outlines(exact[kind], glyphs, 7))
+        label = f"Checking {exact[kind].name}"
+        check(f"{exact[kind].name}: outlines match every pixel of all 256 glyphs",
+              verify.check_outlines(exact[kind], glyphs, 7, tick=tick(label)))
 
     for kind in ("ttf", "otf"):
-        rep.check(f"{exact[kind].name}: FreeType output equals the bitmaps at 8, 16, 24 and 32 px",
-                  verify.check_freetype(exact[kind], glyphs, 7))
+        label = f"Drawing {exact[kind].name} in FreeType"
+        check(f"{exact[kind].name}: FreeType output equals the bitmaps at 8, 16, 24 and 32 px",
+              verify.check_freetype(exact[kind], glyphs, 7, tick=tick(label)))
 
-    rep.check("TempleOS-8x8.bdf matches", verify.check_bdf(fonts / "TempleOS-8x8.bdf", glyphs))
-    rep.check("TempleOS-8x8.psf matches", verify.check_psf(fonts / "TempleOS-8x8.psf", glyphs))
-    rep.check("TempleOS Halo files load and have all 256 glyphs", verify.check_halo(halo))
-    (dist / "verification.txt").write_text(rep.text())
-    print(rep.text(), end="")
+    check("TempleOS-8x8.bdf matches", verify.check_bdf(fonts / "TempleOS-8x8.bdf", glyphs))
+    check("TempleOS-8x8.psf matches", verify.check_psf(fonts / "TempleOS-8x8.psf", glyphs))
+    check("TempleOS Halo files load and have all 256 glyphs", verify.check_halo(halo))
+    bar.finish("Failed" if failures else "Done", failures)
 
-    return rep.ok
+    if failures:
+        raise SystemExit(f"{len(failures)} check(s) failed")
 
-
-def build_previews(dist, glyphs, exact, halo, colors):
-    out = dist / "previews"
-    out.mkdir(parents=True, exist_ok=True)
-    preview.charset_sheet(out / "charset.png", exact["ttf"], colors)
-    same = preview.proof_sheet(out / "proof.png", glyphs, exact["ttf"], colors)
-    preview.sample_sheet(out / "sample-2x.png", exact["ttf"], colors, SAMPLE_LINES, scale=2)
-    preview.sample_sheet(out / "sample-3x.png", exact["ttf"], colors, SAMPLE_LINES, scale=3)
-    preview.halo_specimen(out / "halo-specimen.png", halo["ttf"], colors, [
-        "ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "abcdefghijklm", "nopqrstuvwxyz",
-        "0123456789 !?&", "TempleOS HolyC",
-    ])
-
-    return same
+    print(f"All checks passed. Fonts are in {fonts}")
 
 
 def build_title(args, dist, colors):
-    fonts = dist / "fonts"
-    spec = title.TitleSpec(
-        text=args.title, tagline=args.tagline, command=args.command,
-        width=args.width, height=args.height,
-        logo_path=str(Path(args.source) / "TempleOS-logo.png"),
-        sword=not args.no_sword, halo=not args.no_halo, sparkles=not args.no_sparkles,
-        glow=not args.no_glow, bounce=not args.no_bounce, frame=not args.no_frame,
-    )
+    """Draw the title art, and the same art with no background cropped to what is drawn"""
+    spec = title.TitleSpec(text=args.title, width=args.width, height=args.height,
+                           sword=not args.no_sword, halo=not args.no_halo,
+                           logo_path=str(Path(args.source) / "TempleOS-logo.png"))
     slug = "".join(c.lower() if c.isalnum() else "-" for c in args.title).strip("-") or "title"
     out = Path(args.out) if args.out else dist / "title" / f"{slug}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    halo, exact = fonts / "TempleOSHalo-Regular.ttf", fonts / "TempleOS-Regular.ttf"
-    title.render(spec, halo, exact, colors).save(out)
-
-    # The same art with no background, cropped to what is drawn
+    font = dist / "fonts" / "TempleOSHalo-Regular.ttf"
+    title.render(spec, font, colors).save(out)
     spec.transparent = True
-    clear = title.render(spec, halo, exact, colors)
+    clear = title.render(spec, font, colors)
     clear.crop(clear.getbbox()).save(out.with_name(out.stem + "-transparent.png"))
-    print(f"title art: {out}")
+    print(f"Title art is in {out}")
 
 
 def main():
@@ -174,16 +149,12 @@ def main():
     ap.add_argument("--source", default=str(ROOT / "source"), help="folder with FontStd.HC and GrPalette.HC")
     ap.add_argument("--dist", default=str(ROOT / "dist"), help="output folder")
     ap.add_argument("--fetch", action="store_true", help="download the pinned TempleOS source files first")
-    ap.add_argument("--title-only", action="store_true", help="only draw the title art")
-    ap.add_argument("--title", default="TempleOS")
-    ap.add_argument("--tagline", default="God's official temple")
-    ap.add_argument("--command", default="", help='text for the pill under the tagline, e.g. "C:/Home>Dir;"')
-    ap.add_argument("--width", type=int, default=2560)
-    ap.add_argument("--height", type=int, default=1440)
-    ap.add_argument("--out", default="", help="title image path (default dist/title/<title>.png)")
-    for flag in ("sword", "halo", "sparkles", "glow", "bounce", "frame"):
-        ap.add_argument(f"--no-{flag}", action="store_true")
-
+    ap.add_argument("--title", default="", help="draw title art with this text instead of building the fonts")
+    ap.add_argument("--no-sword", action="store_true", help="title art without the sword")
+    ap.add_argument("--no-halo", action="store_true", help="title art without the halo")
+    ap.add_argument("--width", type=int, default=2560, help="title art width in pixels")
+    ap.add_argument("--height", type=int, default=1440, help="title art height in pixels")
+    ap.add_argument("--out", default="", help="title art path (default dist/title/<title>.png)")
     args = ap.parse_args()
     src, dist = Path(args.source), Path(args.dist)
 
@@ -192,22 +163,12 @@ def main():
 
     colors = hcparse.read_palette(src / "GrPalette.HC")
 
-    if args.title_only:
+    # Title art needs the TempleOS Halo font, so build the fonts first when it's missing
+    if not args.title or not (dist / "fonts" / "TempleOSHalo-Regular.ttf").exists():
+        build_fonts(src, dist, colors)
+
+    if args.title:
         build_title(args, dist, colors)
-        return
-
-    shutil.rmtree(dist / "fonts", ignore_errors=True)
-    glyphs, exact, halo = build_fonts(src, dist)
-    ok = run_checks(src, dist, glyphs, exact, halo)
-    build_previews(dist, glyphs, exact, halo, colors)
-    build_title(args, dist, colors)
-
-    # One more example title
-    build_title(ap.parse_args(sys.argv[1:] + ["--title", "HolyPSP", "--tagline", "PSP games on TempleOS"]),
-                dist, colors)
-
-    if not ok:
-        raise SystemExit("some checks failed, see dist/verification.txt")
 
 
 if __name__ == "__main__":
