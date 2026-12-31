@@ -23,6 +23,6 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <https://unlicense.org/>
 
-The files in source/ come from TempleOS by Terry A. Davis, which is in
+The files in FontSource/ come from TempleOS by Terry A. Davis, which is in
 the public domain. TempleOS's Doc/Credits.DD says Kernel/FontStd.HC was
 taken from FreeDOS and is public domain.
