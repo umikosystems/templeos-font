@@ -43,14 +43,8 @@ SOURCES = {
     ),
 }
 
-COPYRIGHT = (
-    "Glyphs from TempleOS by Terry A. Davis (Kernel/FontStd.HC), which TempleOS "
-    "credits to FreeDOS. Both are public domain."
-)
-LICENSE = (
-    "Public domain. The glyph data is public domain, and this font file is dedicated "
-    "to the public domain too: use, change and share it freely."
-)
+COPYRIGHT = "Glyphs from TempleOS, the operating system created by Terry A. Davis, which TempleOS credits to FreeDOS. Both are public domain. Font generator created by Umiko Systems (https://github.com/umikosystems/templeos-font)."
+LICENSE = "Public domain. The glyph data is public domain, and this font file is dedicated to the public domain too. Use, change and share it freely."
 
 
 def fetch_sources(dest):

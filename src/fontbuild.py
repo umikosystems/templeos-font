@@ -63,9 +63,9 @@ class FontSpec:
     proportional: bool = False
     side_bearing: int = 0  # Font units
     space_px: int = 0  # Advance of blank glyphs, in bitmap pixels
-    copyright: str = ""
-    description: str = ""
-    license: str = ""
+    copyright: str = "Terry A. Davis"
+    description: str = "A system font created for the operating system TempleOS, created by Terry A. Davis. Font generator created by Umiko Systems (https://github.com/umikosystems/templeos-font)."
+    license: str = "Public Domain"
     designer: str = ""
 
     @property
