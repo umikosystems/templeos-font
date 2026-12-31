@@ -10,7 +10,7 @@ Build the TempleOS fonts and check them, or draw title art with them.
 
     python3 main.py                     Build and check the fonts into dist/fonts
     python3 main.py --fetch             Download the TempleOS source files first
-    python3 main.py --title "HolyPSP"   Draw title art into dist/title
+    python3 main.py --title "TempleOS"   Draw title art into dist/title
 
 See README.md for how to install the fonts.
 """

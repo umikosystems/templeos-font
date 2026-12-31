@@ -42,7 +42,7 @@ If for some reason you don't have the HolyC files for the fonts, you can downloa
 Just provide your text and the script will automatically generate a transparent version of your text in the TempleOS font. There is also options for `--no-halo` and `--no-sword`, which remove the halo and sword from the PNG. You can find these fonts in `dist/title/titlename-transparent.png`.
 
 ```sh
-python3 main.py --title "HolyPSP"
+python3 main.py --title "TempleOS"
 ```
 
 All available options:
