@@ -1,7 +1,7 @@
 """
 TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosystems)
 
-templeosfont/fontbuild.py
+src/fontbuild.py
 Building the font files
 
 Build every font file from the pixel glyphs: TTF, OTF, WOFF and WOFF2 with fontTools,

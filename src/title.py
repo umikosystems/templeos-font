@@ -1,7 +1,7 @@
 """
 TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosystems)
 
-templeosfont/title.py
+src/title.py
 The title art
 
 Title art in the colors of the original TempleOS logo: big lettering in the TempleOS
@@ -18,7 +18,7 @@ The halo and the sword are sprites: lists of rows of color names, or None for
 see-through, drawn on a small grid and scaled up with hard pixel edges, the way TempleOS
 draws its own sprites.
 
-The sword is lifted out of the logo (source/TempleOS-logo.png, 350x290, only TempleOS
+The sword is lifted out of the logo (source/TempleOS_Logo.png, 350x290, only TempleOS
 palette colors) pixel for pixel: the white and light gray dithered blade, the gold
 (yellow and brown) crossguard and the faded gray grip. Two parts of the blade are hidden
 in the logo, behind the scales' beam and behind the letters. The blade is the same all

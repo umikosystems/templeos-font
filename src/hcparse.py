@@ -1,7 +1,7 @@
 """
 TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosystems)
 
-templeosfont/hcparse.py
+src/hcparse.py
 Reading the HolyC source
 
 Read the TempleOS system font and color palette straight out of their HolyC source.

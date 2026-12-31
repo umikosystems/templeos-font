@@ -1,7 +1,7 @@
 """
 TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosystems)
 
-templeosfont/verify.py
+src/verify.py
 The font checks
 
 Check every generated file of the exact font against TempleOS's own bitmaps.

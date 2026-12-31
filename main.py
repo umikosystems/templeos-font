@@ -3,14 +3,14 @@
 """
 TempleOS Font Generator | Created by Umiko Systems (https://github.com/umikosystems)
 
-build.py
+main.py
 The build script
 
 Build the TempleOS fonts and check them, or draw title art with them.
 
-    python3 build.py                     Build and check the fonts into dist/fonts
-    python3 build.py --fetch             Download the TempleOS source files first
-    python3 build.py --title "HolyPSP"   Draw title art into dist/title
+    python3 main.py                     Build and check the fonts into dist/fonts
+    python3 main.py --fetch             Download the TempleOS source files first
+    python3 main.py --title "HolyPSP"   Draw title art into dist/title
 
 See README.md for how to install the fonts.
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from templeosfont import fontbuild, hcparse, title, verify  # noqa: E402
+from src import fontbuild, hcparse, title, verify  # noqa: E402
 
 VERSION = "1.000"
 TEMPLEOS_COMMIT = "c26482bb6ad3f80106d28504ec5db3c6a360732c"
@@ -170,18 +170,21 @@ def build_fonts(src, dist, colors):
     if failures:
         raise SystemExit(f"{len(failures)} check(s) failed")
 
-    print(f"All checks passed. Fonts are in {fonts}")
+    print(f"Fonts successfully generated. The fonts are available in {fonts}")
 
 
 def build_title(args, dist, colors):
-    """Draw the title art, and the same art with no background cropped to what is drawn"""
+    """
+    Draw the title art, and the same art with no background cropped to what is drawn
+    """
+
     spec = title.TitleSpec(
         text=args.title,
         width=args.width,
         height=args.height,
         sword=not args.no_sword,
         halo=not args.no_halo,
-        logo_path=str(Path(args.source) / "TempleOS-logo.png"),
+        logo_path=str(Path(args.source) / "TempleOS_Logo.png"),
     )
     slug = (
         "".join(c.lower() if c.isalnum() else "-" for c in args.title).strip("-")
@@ -203,7 +206,7 @@ def main():
     )
     ap.add_argument(
         "--source",
-        default=str(ROOT / "source"),
+        default=str(ROOT / "FontSource"),
         help="folder with FontStd.HC and GrPalette.HC",
     )
     ap.add_argument("--dist", default=str(ROOT / "dist"), help="output folder")
